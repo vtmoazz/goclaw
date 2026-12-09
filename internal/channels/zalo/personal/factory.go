@@ -26,6 +26,7 @@ type zaloInstanceConfig struct {
 	RequireMention *bool                      `json:"require_mention,omitempty"`
 	HistoryLimit   int                        `json:"history_limit,omitempty"`
 	AllowFrom      []string                   `json:"allow_from,omitempty"`
+	GroupAllowFrom []string                   `json:"group_allow_from,omitempty"`
 	BlockReply     *bool                      `json:"block_reply,omitempty"`
 	ChatBehavior   *config.ChatBehaviorConfig `json:"chat_behavior,omitempty"`
 }
@@ -58,6 +59,7 @@ func Factory(name string, creds json.RawMessage, cfg json.RawMessage,
 	zaloCfg := config.ZaloPersonalConfig{
 		Enabled:        true,
 		AllowFrom:      ic.AllowFrom,
+		GroupAllowFrom: ic.GroupAllowFrom,
 		DMPolicy:       ic.DMPolicy,
 		GroupPolicy:    ic.GroupPolicy,
 		RequireMention: ic.RequireMention,
@@ -109,6 +111,7 @@ func FactoryWithPendingStore(pendingStore store.PendingMessageStore) channels.Ch
 		zaloCfg := config.ZaloPersonalConfig{
 			Enabled:        true,
 			AllowFrom:      ic.AllowFrom,
+			GroupAllowFrom: ic.GroupAllowFrom,
 			DMPolicy:       ic.DMPolicy,
 			GroupPolicy:    ic.GroupPolicy,
 			RequireMention: ic.RequireMention,

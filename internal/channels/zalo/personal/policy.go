@@ -31,6 +31,17 @@ func (c *Channel) checkDMPolicy(ctx context.Context, senderID, chatID string) bo
 // checkGroupPolicy enforces group access policy (allowlist/pairing).
 // Returns false if the group is blocked by policy; does NOT check @mention gating.
 func (c *Channel) checkGroupPolicy(ctx context.Context, senderID, groupID string) bool {
+	// A group ID allowlist decides group access on its own: listed groups are
+	// served for every member, other groups are ignored without a pairing reply.
+	if len(c.config.GroupAllowFrom) > 0 {
+		for _, id := range c.config.GroupAllowFrom {
+			if id == groupID {
+				return true
+			}
+		}
+		slog.Debug("zalo_personal group not in group_allow_from", "group_id", groupID)
+		return false
+	}
 	result := c.CheckGroupPolicy(ctx, senderID, groupID, c.config.GroupPolicy)
 	switch result {
 	case channels.PolicyAllow:
