@@ -182,13 +182,37 @@ func TestKimiCoding_ReasoningContentPreservedWhenSet(t *testing.T) {
 	}
 }
 
-// TestNonKimi_ReasoningContentNotAddedWhenEmpty is the negative control — for
-// other providers in the allowlist (e.g. deepseek), an empty Thinking must NOT
-// inject an empty reasoning_content key, preserving today's behavior.
-func TestNonKimi_ReasoningContentNotAddedWhenEmpty(t *testing.T) {
+// TestDeepSeek_ReasoningContentPresentWhenEmpty — DeepSeek thinking mode with
+// tools rejects any prior assistant turn that lacks reasoning_content, so an
+// empty Thinking must still send the key as an empty string.
+func TestDeepSeek_ReasoningContentPresentWhenEmpty(t *testing.T) {
 	p := NewOpenAIProvider("deepseek", "sk", "https://api.deepseek.com/v1", "deepseek-chat")
 
 	body := p.buildRequestBody("deepseek-chat", ChatRequest{
+		Messages: []Message{
+			{Role: "user", Content: "hi"},
+			{Role: "assistant", Content: "reminder sent by cron"},
+			{Role: "user", Content: "list pods"},
+			{Role: "assistant", ToolCalls: []ToolCall{{ID: "call_1", Name: "exec", Arguments: map[string]any{}}}},
+			{Role: "tool", Content: "...", ToolCallID: "call_1"},
+		},
+	}, true)
+
+	msgs := body["messages"].([]map[string]any)
+	for _, i := range []int{1, 3} {
+		rc, present := msgs[i]["reasoning_content"]
+		if !present || rc != "" {
+			t.Errorf("message %d: reasoning_content = %v (present=%v), want empty string", i, rc, present)
+		}
+	}
+}
+
+// TestNonKimi_ReasoningContentNotAddedWhenEmpty is the negative control — other
+// providers in the allowlist must not get an injected empty reasoning_content.
+func TestNonKimi_ReasoningContentNotAddedWhenEmpty(t *testing.T) {
+	p := NewOpenAIProvider("kimi", "sk", "https://api.moonshot.ai/v1", "kimi-k2")
+
+	body := p.buildRequestBody("kimi-k2", ChatRequest{
 		Messages: []Message{
 			{Role: "user", Content: "hi"},
 			{Role: "assistant", ToolCalls: []ToolCall{{ID: "call_1", Name: "exec", Arguments: map[string]any{}}}},
@@ -198,6 +222,6 @@ func TestNonKimi_ReasoningContentNotAddedWhenEmpty(t *testing.T) {
 
 	msgs := body["messages"].([]map[string]any)
 	if _, present := msgs[1]["reasoning_content"]; present {
-		t.Error("non-kimi providers must not inject empty reasoning_content; key should be absent")
+		t.Error("non-kimi_coding, non-deepseek providers must not inject empty reasoning_content")
 	}
 }

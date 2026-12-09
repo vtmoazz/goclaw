@@ -71,6 +71,13 @@ func (p *OpenAIProvider) buildRequestBody(model string, req ChatRequest, stream 
 				// Send empty string rather than omit the field — satisfies Kimi's
 				// "must be present" check without inventing reasoning content.
 				msg["reasoning_content"] = ""
+			case isDeepSeekModel(p.providerType, model):
+				// DeepSeek thinking mode with tools requires reasoning_content on
+				// every prior assistant turn, or it returns 400 "must be passed
+				// back to the API". Turns without captured thinking (an injected
+				// cron reminder, a tool call returned with no reasoning) would
+				// otherwise omit the field. DeepSeek ignores it when not needed.
+				msg["reasoning_content"] = ""
 			}
 		}
 
@@ -369,6 +376,14 @@ func buildToolsPayload(schemaProvider string, tools []ToolDefinition) []map[stri
 		}
 	}
 	return out
+}
+
+// isDeepSeekModel reports whether the request targets DeepSeek, by provider type or model name.
+func isDeepSeekModel(providerType, model string) bool {
+	if providerType == "deepseek" {
+		return true
+	}
+	return strings.Contains(strings.ToLower(model), "deepseek")
 }
 
 // openAIWireAssistantReasoningContent is true when assistant message objects may include

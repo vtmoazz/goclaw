@@ -38,12 +38,18 @@ func (c *Channel) handleDM(msg protocol.UserMessage) {
 	senderID := msg.Data.UIDFrom
 	threadID := msg.ThreadID()
 
-	content, media := extractContentAndMedia(msg.Data.Content)
-	if content == "" {
+	if !hasContent(msg.Data.Content) {
 		return
 	}
 
+	// Check policy before downloading attachments so rejected senders never
+	// write files into the temp directory.
 	if !c.checkDMPolicy(ctx, senderID, threadID) {
+		return
+	}
+
+	content, media := extractContentAndMedia(msg.Data.Content)
+	if content == "" {
 		return
 	}
 
@@ -81,13 +87,19 @@ func (c *Channel) handleGroupMessage(msg protocol.GroupMessage) {
 	senderID := msg.Data.UIDFrom
 	threadID := msg.ThreadID()
 
-	content, media := extractContentAndMedia(msg.Data.Content)
-	if content == "" {
+	if !hasContent(msg.Data.Content) {
 		return
 	}
 
 	// Step 1: enforce access policy (allowlist/pairing). Hard reject — don't record history.
+	// Runs before extractContentAndMedia so attachments from groups outside the
+	// allowlist are never downloaded into the temp directory.
 	if !c.checkGroupPolicy(ctx, senderID, threadID) {
+		return
+	}
+
+	content, media := extractContentAndMedia(msg.Data.Content)
+	if content == "" {
 		return
 	}
 
@@ -177,6 +189,16 @@ func (c *Channel) startTyping(threadID string, threadType protocol.ThreadType) {
 	}
 	c.typingCtrls.Store(threadID, ctrl)
 	ctrl.Start()
+}
+
+// hasContent reports whether a Zalo message carries text or a downloadable
+// attachment, without downloading anything.
+func hasContent(content protocol.Content) bool {
+	if content.Text() != "" {
+		return true
+	}
+	att := content.ParseAttachment()
+	return att != nil && att.Href != ""
 }
 
 // extractContentAndMedia returns text content (with <media:*> tags) and optional local media
