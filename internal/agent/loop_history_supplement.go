@@ -151,7 +151,8 @@ func (l *Loop) buildGroupWriterPrompt(ctx context.Context, groupID, senderID str
 	isWriter := false
 	var senderLabel string
 	for _, w := range writers {
-		if w.UserID == numericID {
+		// "*" grants every member of the group, matching the permission store.
+		if w.UserID == numericID || w.UserID == "*" {
 			isWriter = true
 			senderLabel = channels.WriterLabel(w.Metadata, w.UserID)
 			break
