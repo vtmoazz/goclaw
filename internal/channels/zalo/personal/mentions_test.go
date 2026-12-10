@@ -122,3 +122,14 @@ func TestRewriteUIDMentions(t *testing.T) {
 		}
 	}
 }
+
+func TestIsAllowlistedGroup(t *testing.T) {
+	c := &Channel{}
+	c.config.GroupAllowFrom = []string{"2000000000000000001"}
+	if !c.isAllowlistedGroup("2000000000000000001") {
+		t.Fatal("listed group not recognised")
+	}
+	if c.isAllowlistedGroup("1000000000000000001") {
+		t.Fatal("user ID treated as group")
+	}
+}

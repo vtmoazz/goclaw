@@ -122,3 +122,13 @@ func isBotMentioned(botUID string, mentions []*protocol.TMention) bool {
 	}
 	return false
 }
+
+// isAllowlistedGroup reports whether chatID is a group listed in group_allow_from.
+func (c *Channel) isAllowlistedGroup(chatID string) bool {
+	for _, id := range c.config.GroupAllowFrom {
+		if id == chatID {
+			return true
+		}
+	}
+	return false
+}

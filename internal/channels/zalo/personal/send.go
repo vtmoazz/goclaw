@@ -32,11 +32,11 @@ func (c *Channel) Send(ctx context.Context, msg bus.OutboundMessage) error {
 	threadType := protocol.ThreadTypeUser
 	if c.IsGroupApproved(msg.ChatID) {
 		threadType = protocol.ThreadTypeGroup
-	} else if msg.Metadata != nil {
-		if _, ok := msg.Metadata["group_id"]; ok {
-			threadType = protocol.ThreadTypeGroup
-			c.MarkGroupApproved(msg.ChatID)
-		}
+	} else if _, ok := msg.Metadata["group_id"]; ok || c.isAllowlistedGroup(msg.ChatID) {
+		// An ID listed in group_allow_from is a group, so plain sends (for
+		// example the "send" RPC, which carries no metadata) reach it too.
+		threadType = protocol.ThreadTypeGroup
+		c.MarkGroupApproved(msg.ChatID)
 	}
 
 	// Send media attachments.
