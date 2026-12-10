@@ -23,6 +23,8 @@ type Channel struct {
 	config      config.ZaloPersonalConfig
 	typingCtrls sync.Map // threadID → *typing.Controller
 
+	groupMemberCaches sync.Map // groupID → *groupMembers, for outbound @mentions
+
 	mu       sync.RWMutex // protects sess and listener
 	sess     *protocol.Session
 	listener *protocol.Listener

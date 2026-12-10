@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"github.com/nextlevelbuilder/goclaw/internal/bus"
 	"github.com/nextlevelbuilder/goclaw/internal/channels"
 	"github.com/nextlevelbuilder/goclaw/internal/channels/typing"
@@ -85,8 +86,17 @@ func (c *Channel) sendFile(ctx context.Context, sess *protocol.Session, chatID s
 }
 
 func (c *Channel) sendChunkedText(ctx context.Context, sess *protocol.Session, chatID string, threadType protocol.ThreadType, text string) error {
+	var members map[string][]string
+	if threadType == protocol.ThreadTypeGroup && strings.Contains(text, "@") {
+		members = c.groupMentionTargets(ctx, sess, chatID)
+	}
 	for _, chunk := range channels.ChunkMarkdown(text, maxTextLength) {
-		if _, err := protocol.SendMessage(ctx, sess, chatID, threadType, chunk); err != nil {
+		chunk = rewriteUIDMentions(chunk, members)
+		mentions := buildMentions(chunk, members, sess.UID)
+		if members != nil {
+			slog.Info("zalo_personal: group outbound mentions", "group_id", chatID, "known_members", len(members), "mentions", len(mentions))
+		}
+		if _, err := protocol.SendMessageWithMentions(ctx, sess, chatID, threadType, chunk, mentions); err != nil {
 			return err
 		}
 	}

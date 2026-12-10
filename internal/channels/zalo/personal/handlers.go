@@ -107,6 +107,7 @@ func (c *Channel) handleGroupMessage(msg protocol.GroupMessage) {
 	if senderName == "" {
 		senderName = senderID
 	}
+	c.rememberGroupMember(threadID, senderID, msg.Data.DName)
 
 	// Step 2: @mention gating — record non-mentioned messages in history and return.
 	if c.RequireMention() {

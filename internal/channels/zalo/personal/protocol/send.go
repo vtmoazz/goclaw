@@ -12,15 +12,27 @@ import (
 // SendMessage sends a text message to a user or group.
 // threadID: user UID (DM) or group ID (group).
 func SendMessage(ctx context.Context, sess *Session, threadID string, threadType ThreadType, text string) (string, error) {
+	return SendMessageWithMentions(ctx, sess, threadID, threadType, text, nil)
+}
+
+// SendMessageWithMentions sends a text message; in groups, mentions turn the
+// given text ranges into real @tags that notify the tagged members.
+// Mentions are ignored for DMs, which Zalo does not support.
+func SendMessageWithMentions(ctx context.Context, sess *Session, threadID string, threadType ThreadType, text string, mentions []TMention) (string, error) {
 	if text == "" {
 		return "", fmt.Errorf("zalo_personal: message text cannot be empty")
 	}
+
+	withMentions := threadType == ThreadTypeGroup && len(mentions) > 0
 
 	serviceKey := "chat"
 	apiPath := "/api/message/sms"
 	if threadType == ThreadTypeGroup {
 		serviceKey = "group"
 		apiPath = "/api/group/sendmsg"
+		if withMentions {
+			apiPath = "/api/group/mention"
+		}
 	}
 
 	baseURL := getServiceURL(sess, serviceKey)
@@ -37,6 +49,13 @@ func SendMessage(ctx context.Context, sess *Session, threadID string, threadType
 	if threadType == ThreadTypeGroup {
 		payload["grid"] = threadID
 		payload["visibility"] = 0
+		if withMentions {
+			mentionsJSON, err := json.Marshal(mentions)
+			if err != nil {
+				return "", fmt.Errorf("zalo_personal: encode mentions: %w", err)
+			}
+			payload["mentionInfo"] = string(mentionsJSON)
+		}
 	} else {
 		payload["toid"] = threadID
 		payload["imei"] = sess.IMEI
