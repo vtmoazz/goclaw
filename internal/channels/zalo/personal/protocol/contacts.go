@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"sort"
@@ -206,14 +207,38 @@ func FetchGroupMembers(ctx context.Context, sess *Session, groupID string) ([]Gr
 		return nil, err
 	}
 	info := infoMap[groupID]
-	if len(info.CurrentMems) > 0 {
-		return info.CurrentMems, nil
+	// currentMems can list only part of a group, so look up the profile of
+	// every other member ID the group info carries.
+	members := append([]GroupMember(nil), info.CurrentMems...)
+	missing := missingMemberUIDs(info)
+	if len(missing) > 0 {
+		profiles, err := fetchMemberProfiles(ctx, sess, missing)
+		if err != nil && len(members) == 0 {
+			return nil, err
+		}
+		members = append(members, profiles...)
 	}
-	uids := memberUIDs(info)
-	if len(uids) == 0 {
-		return nil, nil
+	slog.Info("zalo_personal: group member sources", "group_id", groupID,
+		"total", info.TotalMember, "current_mems", len(info.CurrentMems),
+		"member_ids", len(missing)+len(info.CurrentMems), "profiles_looked_up", len(missing), "members", len(members))
+	return members, nil
+}
+
+// missingMemberUIDs lists member IDs from memVerList and memberIds that
+// currentMems does not already cover.
+func missingMemberUIDs(info groupInfo) []string {
+	have := make(map[string]bool, len(info.CurrentMems))
+	for _, m := range info.CurrentMems {
+		have[m.UserID] = true
 	}
-	return fetchMemberProfiles(ctx, sess, uids)
+	var out []string
+	for _, uid := range append(memberUIDs(groupInfo{MemVerList: info.MemVerList}), memberUIDs(groupInfo{MemberIDs: info.MemberIDs})...) {
+		if !have[uid] {
+			have[uid] = true
+			out = append(out, uid)
+		}
+	}
+	return out
 }
 
 type groupInfo struct {

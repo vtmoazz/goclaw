@@ -37,3 +37,16 @@ func TestParseMemberProfiles(t *testing.T) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }
+
+func TestMissingMemberUIDs(t *testing.T) {
+	info := groupInfo{
+		CurrentMems: []GroupMember{{UserID: "1"}, {UserID: "2"}},
+		MemVerList:  []string{"1_0", "2_3", "3_0", "4_1"},
+		MemberIDs:   []string{"4", "5"},
+	}
+	got := missingMemberUIDs(info)
+	want := []string{"3", "4", "5"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("missingMemberUIDs = %v, want %v", got, want)
+	}
+}
