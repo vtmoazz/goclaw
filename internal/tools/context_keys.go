@@ -664,11 +664,12 @@ const ctxDeliveredMedia toolContextKey = "tool_delivered_media"
 type DeliveredMedia struct {
 	mu    sync.Mutex
 	paths map[string]bool
+	sent  map[string]bool // already published to the channel by the message tool
 }
 
 // NewDeliveredMedia creates an empty tracker.
 func NewDeliveredMedia() *DeliveredMedia {
-	return &DeliveredMedia{paths: make(map[string]bool)}
+	return &DeliveredMedia{paths: make(map[string]bool), sent: make(map[string]bool)}
 }
 
 // Mark records a file path as queued for delivery.
@@ -683,6 +684,22 @@ func (dm *DeliveredMedia) IsDelivered(path string) bool {
 	dm.mu.Lock()
 	defer dm.mu.Unlock()
 	return dm.paths[path]
+}
+
+// MarkSent records a file path the message tool already published to the
+// channel, so the final reply must not attach it again.
+func (dm *DeliveredMedia) MarkSent(path string) {
+	dm.mu.Lock()
+	dm.paths[path] = true
+	dm.sent[path] = true
+	dm.mu.Unlock()
+}
+
+// IsSent reports whether a file path was already published by the message tool.
+func (dm *DeliveredMedia) IsSent(path string) bool {
+	dm.mu.Lock()
+	defer dm.mu.Unlock()
+	return dm.sent[path]
 }
 
 // WithDeliveredMedia injects a delivered media tracker into context.

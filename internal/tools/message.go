@@ -203,7 +203,7 @@ func (t *MessageTool) Execute(ctx context.Context, args map[string]any) *Result 
 		// Mark each embedded media path as delivered.
 		if dm := DeliveredMediaFromCtx(ctx); dm != nil {
 			for _, att := range embeddedMedia {
-				dm.Mark(att.URL)
+				dm.MarkSent(att.URL)
 			}
 		}
 		return noticeOnSuccess(SilentResult(fmt.Sprintf(`{"status":"sent","channel":"%s","target":"%s"}`, channel, target)))
@@ -295,7 +295,7 @@ func (t *MessageTool) sendMedia(ctx context.Context, channel, target, filePath s
 	})
 	// Mark delivered so subsequent send_file or message(MEDIA:) calls detect the duplicate.
 	if dm := DeliveredMediaFromCtx(ctx); dm != nil {
-		dm.Mark(filePath)
+		dm.MarkSent(filePath)
 	}
 	out, _ := json.Marshal(map[string]string{
 		"status":  "sent",

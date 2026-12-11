@@ -91,6 +91,7 @@ func (l *Loop) finalizeRun(
 		rs.mediaResults = append(rs.mediaResults, MediaResult{Path: mf.Path, ContentType: ct})
 	}
 	rs.mediaResults = deduplicateMedia(rs.mediaResults)
+	rs.mediaResults = dropSentMedia(rs.mediaResults, tools.DeliveredMediaFromCtx(ctx))
 	for i := range rs.mediaResults {
 		if rs.mediaResults[i].Size == 0 {
 			if info, err := os.Stat(rs.mediaResults[i].Path); err == nil {
@@ -234,4 +235,19 @@ func (l *Loop) finalizeRun(
 		LastBlockReply: rs.lastBlockReply,
 		LoopKilled:     rs.loopKilled,
 	}
+}
+
+// dropSentMedia removes files the message tool already sent during this run,
+// so the final reply does not deliver them a second time.
+func dropSentMedia(media []MediaResult, dm *tools.DeliveredMedia) []MediaResult {
+	if dm == nil {
+		return media
+	}
+	out := media[:0]
+	for _, m := range media {
+		if !dm.IsSent(m.Path) {
+			out = append(out, m)
+		}
+	}
+	return out
 }

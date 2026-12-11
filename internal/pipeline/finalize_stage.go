@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	"github.com/nextlevelbuilder/goclaw/internal/tools"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -60,6 +61,17 @@ func (s *FinalizeStage) Execute(ctx context.Context, state *RunState) error {
 
 	// 3. Deduplicate + populate media sizes
 	s.processMedia(state)
+	// Drop files the message tool already sent during this run, so the final
+	// reply does not deliver them a second time.
+	if dm := tools.DeliveredMediaFromCtx(ctx); dm != nil {
+		kept := state.Tool.MediaResults[:0]
+		for _, m := range state.Tool.MediaResults {
+			if !dm.IsSent(m.Path) {
+				kept = append(kept, m)
+			}
+		}
+		state.Tool.MediaResults = kept
+	}
 
 	// 3b. Persist assistant-generated images (Codex image_generation_call) to disk
 	// BEFORE building the assistant message so MediaRefs are included in the session store.
